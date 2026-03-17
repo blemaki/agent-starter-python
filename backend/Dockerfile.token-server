@@ -1,0 +1,31 @@
+# syntax=docker/dockerfile:1
+
+ARG PYTHON_VERSION=3.13
+FROM ghcr.io/astral-sh/uv:python${PYTHON_VERSION}-bookworm-slim
+
+ENV PYTHONUNBUFFERED=1
+
+WORKDIR /app
+
+# Copy dependency files first for efficient layer caching
+COPY pyproject.toml uv.lock ./
+RUN mkdir -p src && uv sync --locked
+
+# Copy source files
+COPY src/ ./src/
+
+# Create a non-privileged user
+ARG UID=10001
+RUN adduser \
+    --disabled-password \
+    --gecos "" \
+    --home "/app" \
+    --shell "/sbin/nologin" \
+    --uid "${UID}" \
+    appuser
+
+USER appuser
+
+EXPOSE 8080
+
+CMD ["uv", "run", "python", "src/run_token_server.py"]
